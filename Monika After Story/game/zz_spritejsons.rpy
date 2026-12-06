@@ -2780,7 +2780,11 @@ init 189 python in mas_sprites_json:
         frs_gifts = store.persistent._mas_filereacts_sprite_gifts
         msj_gifts = store.persistent._mas_sprites_json_gifted_sprites
 
-        for giftname in frs_gifts.keys():
+        # В Python 3 keys() — живое представление словаря; pop() во время
+        # обхода (импорт сейва с подарками) даёт RuntimeError:
+        # dictionary changed size during iteration.
+        # list() снимает снимок имён, поведение подарков не меняется.
+        for giftname in list(frs_gifts.keys()):
             if giftname in giftname_map:
                 # overwrite the gift data if in here
                 frs_gifts[giftname] = giftname_map[giftname]

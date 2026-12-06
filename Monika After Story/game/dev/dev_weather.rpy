@@ -18,7 +18,6 @@ label dev_change_weather:
     python:
         # build menu list
         import store.mas_weather as mas_weather
-        import store.mas_moods as mas_moods
 
         # we assume that we will always have more than 1
         # default should always be at the top
@@ -40,8 +39,9 @@ label dev_change_weather:
         # now add final quit item
         final_item = (mas_weather.WEAT_RETURN, False, False, False, 20)
 
-    # call scrollable pane
-    call screen mas_gen_scrollable_menu(weathers, mas_moods.MOOD_AREA, mas_moods.MOOD_XALIGN, final_item)
+    # mas_moods.MOOD_AREA в этом порте уже нет — из-за этого меню падало,
+    # а в mas_current_weather попадала строка от предыдущего экрана
+    call screen mas_gen_scrollable_menu(weathers, mas_ui.SCROLLABLE_MENU_TXT_MEDIUM_AREA, mas_ui.SCROLLABLE_MENU_XALIGN, final_item)
 
     # return value False? then return
     if _return is False or mas_current_weather == _return:

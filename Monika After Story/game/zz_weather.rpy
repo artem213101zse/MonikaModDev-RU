@@ -649,7 +649,11 @@ init -50 python:
             RETURNS: precip_type
             """
             if weather is None:
-                return mas_current_weather.precip_type
+                weather = mas_ensureCurrentWeather()
+            else:
+                weather = mas_resolveWeather(weather)
+                if weather is None:
+                    weather = mas_ensureCurrentWeather()
             return weather.precip_type
 
         def fromTuple(self, data_tuple):
@@ -1004,6 +1008,36 @@ init -1 python:
 # sets up weather
 #NOTE: MUST be before BGs
 init 799 python:
+    def mas_resolveWeather(weather):
+        """
+        Превращает объект погоды или его id-строку в объект MASFilterableWeather.
+
+        IN:
+            weather - объект погоды или строковый weather_id
+
+        RETURNS: объект погоды или None, если распознать не удалось
+        """
+        if isinstance(weather, MASFilterableWeather):
+            return weather
+
+        if isinstance(weather, str):
+            return mas_weather.WEATHER_MAP.get(weather)
+
+        return None
+
+    def mas_ensureCurrentWeather():
+        """
+        Гарантирует, что mas_current_weather — объект погоды, а не id-строка.
+
+        RETURNS: текущий объект погоды
+        """
+        global mas_current_weather
+        resolved = mas_resolveWeather(mas_current_weather)
+        if resolved is None:
+            resolved = mas_weather_def
+        mas_current_weather = resolved
+        return mas_current_weather
+
     def mas_setWeather(_weather):
         """
         Sets the initial weather.
@@ -1015,7 +1049,10 @@ init 799 python:
             _weather - weather to set to.
         """
         global mas_current_weather
-        old_weather = mas_current_weather
+        _weather = mas_resolveWeather(_weather)
+        if _weather is None:
+            _weather = mas_weather_def
+        old_weather = mas_resolveWeather(mas_current_weather)
         mas_current_weather = _weather
         mas_current_weather.entry(old_weather)
 
@@ -1041,6 +1078,11 @@ init 799 python:
         #Since it has no sfx or anything
         if new_bg.disable_progressive and new_bg.hide_masks:
             new_weather = store.mas_weather_def
+        else:
+            # На случай, если сюда передали id-строку вместо объекта
+            new_weather = mas_resolveWeather(new_weather)
+            if new_weather is None:
+                return
 
         if by_user is not None:
             mas_weather.force_weather = bool(by_user)
@@ -1048,6 +1090,7 @@ init 799 python:
         if set_persistent:
             persistent._mas_current_weather = new_weather.weather_id
 
+        mas_ensureCurrentWeather()
         mas_current_weather.exit(new_weather)
         mas_setWeather(new_weather)
 
@@ -1099,24 +1142,32 @@ init 799 python:
 #   set_persistent - whether or not we should load with this weather
 label mas_change_weather(new_weather, by_user=None, set_persistent=False):
     python:
-        if by_user is not None:
-            mas_weather.force_weather = bool(by_user)
+        # На Ren'Py 8 сюда иногда приходит id-строка (или битое текущее значение)
+        new_weather = mas_resolveWeather(new_weather)
 
-        if set_persistent:
-            persistent._mas_current_weather = new_weather.weather_id
+        if new_weather is not None:
+            if by_user is not None:
+                mas_weather.force_weather = bool(by_user)
 
-        #Call exit programming points
-        mas_current_weather.exit(new_weather)
+            if set_persistent:
+                persistent._mas_current_weather = new_weather.weather_id
 
-        #Set new weather and force change
-        old_weather = mas_current_weather
-        mas_current_weather = new_weather
+            #Call exit programming points
+            mas_ensureCurrentWeather()
+            mas_current_weather.exit(new_weather)
 
-        #NOTE: We do this before the spaceroom call because of vars which need to be set
-        #Prior to the drawing of the spaceroom (so we can pick the right room to use)
+            #Set new weather and force change
+            old_weather = mas_current_weather
+            mas_current_weather = new_weather
 
-        #Call entry programming point
-        mas_current_weather.entry(old_weather)
+            #NOTE: We do this before the spaceroom call because of vars which need to be set
+            #Prior to the drawing of the spaceroom (so we can pick the right room to use)
+
+            #Call entry programming point
+            mas_current_weather.entry(old_weather)
+
+    if new_weather is None:
+        return
 
     call spaceroom(dissolve_all=True, force_exp="monika 1dsc_static")
     return

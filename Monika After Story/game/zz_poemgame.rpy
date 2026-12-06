@@ -180,6 +180,9 @@ init -4 python:
             #   wordfile - the filename/path of the file to read words
             with renpy.file(wordfile) as words:
                 for line in words:
+                    # Ren'Py 8 / Python 3: renpy.file() отдаёт bytes, split(',') требует str.
+                    if isinstance(line, bytes):
+                        line = line.decode("utf-8")
 
                     line = line.strip()
 

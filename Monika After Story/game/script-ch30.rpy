@@ -455,7 +455,7 @@ init python:
                 (Default; True)
         """
         # get current weather masks
-        mask = mas_current_weather.get_mask()
+        mask = mas_ensureCurrentWeather().get_mask()
 
         # now show the mask
         renpy.show(mask, tag="rm")
