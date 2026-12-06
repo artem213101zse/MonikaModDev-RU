@@ -127,24 +127,33 @@ init python:
 
     ## Classify files as None to exclude them from the built distributions.
 
-    ##This tells Renpy to build an updater file
-    build.include_update = True
+    ## На Android-ветке updater.pem в дереве нет — иначе сборка APK ищет ключ ПК-апдейтера.
+    build.include_update = False
 
     ## This is the archive of data for your mod
     #build.archive(build.name, "all")
 
+    ## "all" нужен для Android APK; build.name оставляет рабочим zip мода для ПК.
+    ## Базу DDLC (images/bgm/sfx и *.rpa) в APK не кладём — ставит BIOS из zip.
+    mas_files = "all " + build.name
+
     #Add the pictures necessary for the scrollable menu
-    build.classify("game/gui/**",build.name)
+    build.classify("game/gui/**", mas_files)
 
     ## These files get put into your data file
-    build.classify("game/mod_assets/**",build.name)
+    build.classify("game/mod_assets/**", mas_files)
     #build.classify("game/**.rpy",build.name) #Optional line to include plaintext scripts
-    build.classify("game/*.rpyc",build.name) #Serialized scripts must be included
+    build.classify("game/*.rpyc", mas_files) #Serialized scripts must be included
+    build.classify("game/**/*.rpyc", mas_files)
     build.classify("game/dev/*.*",None) #But not the dev folder
-    build.classify("README.html",build.name) #Included help file for mod installation
-    build.classify("game/python-packages/**",build.name)#Additional python pacakges
-    build.classify("CustomIcon**.**",build.name)
+    build.classify("README.html", mas_files) #Included help file for mod installation
+    build.classify("game/python-packages/**", mas_files)#Additional python pacakges
+    build.classify("CustomIcon**.**", mas_files)
 
+    ## Распакованные ассеты DDLC только в ПК-сборках; на Android их ставит BIOS.
+    build.classify("game/images/**", "windows linux mac")
+    build.classify("game/bgm/**", "windows linux mac")
+    build.classify("game/sfx/**", "windows linux mac")
 
     build.package(build.directory_name + "Mod",'zip',build.name,description='DDLC Compatible Mod')
 

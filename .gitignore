@@ -47,3 +47,6 @@ lib/
 renpy/
 log/
 COPYRIGHT.txt
+# Ключи подписи Android, только локально
+Monika After Story/*.keystore
+Monika After Story/android.json

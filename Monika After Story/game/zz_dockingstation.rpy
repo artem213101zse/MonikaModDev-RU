@@ -1489,6 +1489,23 @@ init 200 python in mas_dockstat:
 
         return on_fail
 
+    def _open_mbase():
+        """
+        mbase на ПК — обычный файл; на Android он внутри APK, не в /files/game/.
+        Сначала диск, затем loader Ren'Py.
+        """
+        paths = [
+            os.path.normcase(renpy.config.basedir + "/game/mod_assets/monika/mbase"),
+            os.path.normcase(os.path.join(renpy.config.gamedir, "mod_assets/monika/mbase")),
+        ]
+        for path in paths:
+            if os.path.isfile(path):
+                return open(path, "rb")
+        # encoding=False — двоичный режим (mbase — не текст).
+        if hasattr(renpy, "open_file"):
+            return renpy.open_file("mod_assets/monika/mbase", encoding=False)
+        return renpy.file("mod_assets/monika/mbase")
+
     def generateMonika(dockstat, logpath):
         """
         Generates / writes a monika blob file.
@@ -1534,9 +1551,7 @@ init 200 python in mas_dockstat:
         ### monikachr
         moni_chr = None
         try:
-            moni_chr = open(os.path.normcase(
-                renpy.config.basedir + "/game/mod_assets/monika/mbase"
-            ), "rb")
+            moni_chr = _open_mbase()
 
             # NOTE: moin_chr is going to be less than 200KB, this be fine
             moni_buffer.write(moni_chr.read())

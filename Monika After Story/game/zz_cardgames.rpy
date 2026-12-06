@@ -670,8 +670,15 @@ init 5 python in mas_nou:
             'Loads' sound assets from the disk
             This should be called on init, but after class creation
             """
-            nou_ma_dir = os.path.join(ASSETS, "sfx")
-            nou_sfx = os.listdir(os.path.join(config.gamedir, nou_ma_dir))
+            # На Android config.gamedir — writable /files/game/, не ассеты APK.
+            # Список через renpy.list_files(), как в порте Ren'Py 7.
+            nou_ma_dir = os.path.join(ASSETS, "sfx").replace("\\", "/")
+            nou_ma_dir_prefix = nou_ma_dir if nou_ma_dir.endswith("/") else nou_ma_dir + "/"
+            nou_sfx = [
+                os.path.basename(f)
+                for f in renpy.list_files()
+                if f.startswith(nou_ma_dir_prefix) and f.endswith(cls.SFX_EXT)
+            ]
 
             cls._reset_sfx()
 
@@ -5335,6 +5342,7 @@ init 500 python in mas_cardgames:
     __scanDeskSprites()
 
 init -10 python in mas_cardgames:
+    import os
     import pygame
     import store
     from store import RotoZoom, ConditionSwitch, MASFilterSwitch
@@ -5356,8 +5364,14 @@ init -10 python in mas_cardgames:
         Scans the folder with the desk sprites and fills the desk sprites map
         """
         sprites_map = dict()
-        # Get the sprites we have
-        for file in store.MASDockingStation(GAME_DIR_PATH + DESK_SPRITES_PATH).getPackageList():
+        desk_prefix = DESK_SPRITES_PATH if DESK_SPRITES_PATH.endswith("/") else DESK_SPRITES_PATH + "/"
+        # На Android getPackageList по gamedir не видит ассеты APK.
+        # Список через renpy.list_files(), как в порте Ren'Py 7.
+        for path in renpy.list_files():
+            if not path.startswith(desk_prefix):
+                continue
+
+            file = os.path.basename(path)
             # Remove the extension
             key = file.rpartition(".")[0]
             if key:
@@ -5365,7 +5379,8 @@ init -10 python in mas_cardgames:
 
         # Fill the map with the sprites (or use the def as a fallback)
         fb = sprites_map.get(store.mas_background.MBG_DEF)
-        for bg_id in store.mas_background.BACKGROUND_MAP.iterkeys():
+        # Ren'Py 8 / Python 3: у dict нет iterkeys(), используем keys()
+        for bg_id in store.mas_background.BACKGROUND_MAP.keys():
             if bg_id not in DESK_SPRITES_MAP:
                 filename = sprites_map.get(bg_id, fb)
                 DESK_SPRITES_MAP[bg_id] = MASFilterSwitch(DESK_SPRITES_PATH + filename)

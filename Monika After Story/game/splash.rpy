@@ -1,7 +1,9 @@
 # --- FILE MAP ---
 # splash.rpy — первое, что видит игрок при запуске
 #
-# Проверка архивов audio/images/scripts/fonts. Если чего-то нет — ошибка и выход.
+# Проверка архивов DDLC: на ПК — audio/images/fonts (и scripts либо распакованные файлы).
+# На Android fonts.rpa BIOS не ставит, шрифты берутся из APK; ресурсы DDLC
+# проверяем по архивам или через loadable, иначе сплэш сразу падает.
 # Ворнинги, first_run, дисклеймеры, потом главное меню.
 #
 # Labels: splashscreen, warningscreen, after_load
@@ -13,16 +15,17 @@
 ## Before load, check to be sure that the archive files were found.
 ## If not, display an error message and quit.
 init -100 python:
-    # Порт на Ren'Py 8: по-прежнему проверяем архивы audio/images/fonts.
-    # scripts.rpa намеренно не используем, чтобы не загружать оригинальный
-    # сюжет DDLC; вместо этого архива проверяем выбранные распакованные файлы.
-    for archive in ['audio','images','fonts']:
-        if not archive in config.archives:
-            #If one is missing, throw an error and chlose
-            renpy.error("Архивы игры DDLC не найдены в папке /game. Проверьте установку и попробуйте снова.")
+    # Порт на Ren'Py 8: на ПК по-прежнему проверяем архивы audio/images/fonts.
+    # scripts.rpa намеренно не требуем, чтобы не опираться на оригинальный
+    # сюжет DDLC; если архива нет, проверяем выбранные распакованные файлы.
+    # На Android BIOS не кладёт fonts.rpa (шрифты MAS из APK). Из-за этого
+    # старая проверка всегда падала с «архивы не найдены», даже когда
+    # images.rpa и audio.rpa уже лежали в каталоге приложения.
+    # Пять ванильных файлов (console/effects/gui/poemwords/transforms)
+    # из дерева убраны — они живут в scripts.rpa, на Android их не ищем на диске.
+    import os
 
-    if 'scripts' not in config.archives:
-        import os
+    def _ddlc_unpacked_scripts_ok():
         _unpacked_scripts = (
             "console.rpy",
             "effects.rpy",
@@ -30,11 +33,37 @@ init -100 python:
             "poemwords.txt",
             "transforms.rpy",
         )
-        if not all(
+        return all(
             os.path.isfile(os.path.join(config.gamedir, _name))
             for _name in _unpacked_scripts
+        )
+
+    def _ddlc_loadable_ok():
+        try:
+            return renpy.loadable("bgm/1.ogg") and (
+                renpy.loadable("gui/menu_art_m.png")
+                or renpy.loadable("images/bg/bedroom.png")
+            )
+        except Exception:
+            return False
+
+    _ddlc_missing_msg = "Архивы игры DDLC не найдены в папке /game. Проверьте установку и попробуйте снова."
+
+    if renpy.android:
+        if not (
+            ("audio" in config.archives and "images" in config.archives)
+            or _ddlc_loadable_ok()
         ):
-            renpy.error("Архивы игры DDLC не найдены в папке /game. Проверьте установку и попробуйте снова.")
+            renpy.error(_ddlc_missing_msg)
+    else:
+        for archive in ['audio','images','fonts']:
+            if not archive in config.archives:
+                #If one is missing, throw an error and chlose
+                renpy.error(_ddlc_missing_msg)
+
+        if 'scripts' not in config.archives:
+            if not _ddlc_unpacked_scripts_ok():
+                renpy.error(_ddlc_missing_msg)
 
 ## First, a disclaimer declaring this is a mod is shown, then there is a
 ## check for the original DDLC assets in the install folder. If those are

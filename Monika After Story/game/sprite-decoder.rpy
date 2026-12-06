@@ -52,8 +52,14 @@ init python in mas_sprite_decoder:
         jobj = None
 
         try:
-            with open(store.os.path.join(renpy.config.gamedir, "mod_assets", "sprite_map.json"), "r") as jsonfile:
-                jobj = json.load(jsonfile)
+            # На Android config.gamedir указывает на writable /files/game/,
+            # а не на ассеты внутри APK. Читаем через loader Ren'Py,
+            # как в порте Ren'Py 7, чтобы файл находился и в APK, и на ПК.
+            with renpy.file("mod_assets/sprite_map.json") as jsonfile:
+                raw = jsonfile.read()
+            if isinstance(raw, bytes):
+                raw = raw.decode("utf-8")
+            jobj = json.loads(raw)
 
             EYEBROW_MAP = jobj["eyebrows"]
             EYE_MAP = jobj["eyes"]
