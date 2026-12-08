@@ -3522,7 +3522,35 @@ init python:
 
             is_64_bit = sys.maxsize > 2**32
 
-            if renpy.windows:
+            # Android: не linux x64 из APK и не files/ (там noexec).
+            # Движок — libstockfish.so из nativeLibraryDir.
+            android = False
+            try:
+                android = bool(renpy.android)
+            except Exception:
+                android = bool(os.environ.get("ANDROID_PRIVATE"))
+
+            if android:
+                path = store.mas_games.android_stockfish_path()
+                if not path:
+                    mas_utils.mas_log.error("android stockfish missing")
+                    renpy.jump("mas_chess_cannot_work_embarrassing")
+                try:
+                    os.chmod(path, 0o755)
+                except Exception:
+                    pass
+                try:
+                    self.stockfish = subprocess.Popen(
+                        [path],
+                        stdin=subprocess.PIPE,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.STDOUT
+                    )
+                except Exception as ex:
+                    mas_utils.mas_log.exception(ex)
+                    renpy.jump("mas_chess_cannot_work_embarrassing")
+
+            elif renpy.windows:
                 startupinfo = subprocess.STARTUPINFO()
                 startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
 
@@ -3534,7 +3562,7 @@ init python:
             elif is_64_bit:
                 fp = "mod_assets/games/chess/stockfish_8_{0}_x64".format("linux" if renpy.linux else "macosx")
 
-                os.chmod(config.basedir + "/game/".format(fp), 0755)
+                os.chmod(config.basedir + "/game/".format(fp), 0o755)
                 self.stockfish = open_stockfish(fp)
 
             #Set Monika's parameters
